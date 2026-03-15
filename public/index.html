@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tankudstyr - Udstyrsstyring & Eftersyn</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --primary: #1a5276;
+            --primary-light: #2980b9;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --gray-50: #f8f9fa;
+            --gray-100: #ecf0f1;
+            --gray-200: #d5dbdb;
+            --gray-600: #7f8c8d;
+            --gray-800: #2c3e50;
+            --radius: 8px;
+        }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--gray-50); color: var(--gray-800); }
+
+        .header { background: var(--primary); color: white; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+        .header h1 { font-size: 1.4rem; font-weight: 600; }
+        .header-sub { font-size: 0.75rem; color: rgba(255,255,255,0.7); margin-top: 2px; }
+
+        .stats-bar { display: flex; gap: 16px; padding: 16px 24px; background: white; border-bottom: 1px solid var(--gray-200); flex-wrap: wrap; }
+        .stat-card { padding: 12px 20px; border-radius: var(--radius); border-left: 4px solid; min-width: 140px; cursor: pointer; transition: transform 0.1s; }
+        .stat-card:hover { transform: scale(1.03); }
+        .stat-card.total { border-color: var(--primary); background: #eaf2f8; }
+        .stat-card.ok { border-color: var(--success); background: #eafaf1; }
+        .stat-card.warning { border-color: var(--warning); background: #fef9e7; }
+        .stat-card.danger { border-color: var(--danger); background: #fdedec; }
+        .stat-card.none { border-color: var(--gray-600); background: var(--gray-100); }
+        .stat-card.lovpligtigt { border-color: #c0392b; background: #fdedec; }
+        .stat-card.ingen-krav { border-color: var(--success); background: #eafaf1; }
+        .stat-card.vurder-krav { border-color: var(--warning); background: #fef9e7; }
+        .stat-number { font-size: 1.5rem; font-weight: 700; }
+        .stat-label { font-size: 0.8rem; color: var(--gray-600); margin-top: 2px; }
+        .stats-divider { width: 1px; background: var(--gray-200); align-self: stretch; margin: 0 4px; }
+
+        .toolbar { padding: 16px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .search-box { flex: 1; min-width: 250px; padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
+        .search-box:focus { border-color: var(--primary-light); }
+        .filter-select { padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 0.9rem; background: white; cursor: pointer; }
+
+        .view-toggle { display: flex; gap: 2px; background: var(--gray-100); border-radius: var(--radius); padding: 3px; }
+        .view-btn { padding: 7px 12px; border: none; border-radius: 6px; cursor: pointer; background: transparent; color: var(--gray-600); font-size: 1rem; line-height: 1; transition: all 0.15s; }
+        .view-btn.active { background: white; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .view-btn:hover:not(.active) { color: var(--gray-800); }
+
+        .equipment-list { padding: 0 24px 24px; }
+
+        /* Grid view */
+        .equipment-list.grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+        .grid-view .eq-card { margin-bottom: 0; display: flex; flex-direction: column; }
+        .grid-view .eq-card-header { flex-direction: column; align-items: flex-start; gap: 8px; padding: 0; cursor: pointer; }
+        .grid-view .eq-card-img { width: 100%; height: 160px; object-fit: cover; background: var(--gray-100); display: flex; align-items: center; justify-content: center; color: var(--gray-600); font-size: 2.5rem; }
+        .grid-view .eq-card-img img { width: 100%; height: 160px; object-fit: cover; }
+        .grid-view .eq-card-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+        .grid-view .eq-card-body .eq-name { font-size: 0.85rem; font-weight: 500; }
+        .grid-view .eq-card-body .eq-id { font-size: 0.75rem; }
+        .grid-view .eq-card-body .eq-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .grid-view .eq-status { width: 10px; height: 10px; }
+        .grid-view .eq-thumb, .grid-view .eq-thumb-placeholder, .grid-view .eq-chevron, .grid-view .eq-next-date, .grid-view .eq-link-icon { display: none; }
+        .grid-view .eq-detail { padding: 0 12px 12px; }
+
+        /* Table view */
+        .equipment-list.table-view { padding: 0 24px 24px; }
+        .eq-table { width: 100%; border-collapse: collapse; background: white; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--gray-200); }
+        .eq-table th { background: var(--primary); color: white; padding: 10px 14px; text-align: left; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+        .eq-table td { padding: 8px 14px; border-bottom: 1px solid var(--gray-100); font-size: 0.85rem; vertical-align: middle; }
+        .eq-table tr:hover td { background: var(--gray-50); }
+        .eq-table tr { cursor: pointer; }
+        .eq-table .table-thumb { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; }
+        .eq-table .table-thumb-empty { width: 36px; height: 36px; border-radius: 4px; background: var(--gray-100); display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; color: var(--gray-600); }
+        .eq-card { background: white; border-radius: var(--radius); margin-bottom: 8px; border: 1px solid var(--gray-200); overflow: hidden; transition: box-shadow 0.2s; }
+        .eq-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .eq-card-header { display: flex; align-items: center; padding: 14px 18px; cursor: pointer; gap: 14px; }
+        .eq-status { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+        .eq-status.ok { background: var(--success); }
+        .eq-status.warning { background: var(--warning); }
+        .eq-status.danger { background: var(--danger); animation: pulse 2s infinite; }
+        .eq-status.none { background: var(--gray-200); border: 2px solid var(--gray-600); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .eq-id { font-weight: 600; color: var(--primary); font-size: 0.85rem; min-width: 60px; }
+        .eq-name { flex: 1; font-size: 0.95rem; }
+        .eq-category-badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; background: var(--gray-100); color: var(--gray-600); white-space: nowrap; }
+        .eq-krav-badge { padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; white-space: nowrap; }
+        .eq-krav-badge.lovpligtigt { background: #fdedec; color: var(--danger); border: 1px solid var(--danger); }
+        .eq-krav-badge.ingen { background: #eafaf1; color: var(--success); border: 1px solid var(--success); }
+        .eq-krav-badge.vurder { background: #fef9e7; color: var(--warning); border: 1px solid var(--warning); }
+        .eq-link-icon { font-size: 0.85rem; text-decoration: none; color: var(--primary-light); }
+        .eq-link-icon:hover { color: var(--primary); }
+        .eq-next-date { font-size: 0.8rem; color: var(--gray-600); white-space: nowrap; }
+        .eq-chevron { color: var(--gray-600); transition: transform 0.2s; font-size: 0.8rem; }
+        .eq-card.open .eq-chevron { transform: rotate(90deg); }
+
+        .eq-qr-section { display: flex; gap: 16px; align-items: center; padding: 12px 14px; background: var(--gray-50); border-radius: var(--radius); margin-top: 10px; }
+        .eq-qr-section img { border: 1px solid var(--gray-200); border-radius: 4px; }
+        .eq-qr-actions { display: flex; flex-direction: column; gap: 6px; }
+        .eq-qr-label { font-size: 0.8rem; color: var(--gray-600); }
+
+        .eq-thumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--gray-200); }
+        .eq-thumb-placeholder { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; background: var(--gray-100); border: 1px dashed var(--gray-200); display: flex; align-items: center; justify-content: center; color: var(--gray-600); font-size: 1rem; }
+
+        .eq-image-section { margin-top: 12px; margin-bottom: 12px; display: flex; gap: 16px; align-items: flex-start; padding: 12px 14px; background: var(--gray-50); border-radius: var(--radius); }
+        .eq-image-large { max-width: 200px; max-height: 200px; border-radius: var(--radius); object-fit: cover; border: 1px solid var(--gray-200); cursor: pointer; }
+        .eq-image-large:hover { opacity: 0.9; }
+        .eq-image-upload { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+        .eq-image-dropzone { width: 200px; height: 150px; border: 2px dashed var(--gray-200); border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; color: var(--gray-600); font-size: 0.85rem; transition: border-color 0.2s; }
+        .eq-image-dropzone:hover { border-color: var(--primary-light); }
+        .eq-image-dropzone.dragover { border-color: var(--primary); background: #eaf2f8; }
+
+        .eq-detail { display: none; padding: 0 18px 18px; border-top: 1px solid var(--gray-100); }
+        .eq-card.open .eq-detail { display: block; }
+
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
+        @media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+
+        .detail-section h3 { font-size: 0.9rem; color: var(--primary); margin-bottom: 10px; padding-bottom: 4px; border-bottom: 2px solid var(--gray-100); display: flex; justify-content: space-between; align-items: center; }
+
+        .eq-info-bar { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; align-items: center; padding: 10px 14px; background: var(--gray-50); border-radius: var(--radius); font-size: 0.85rem; }
+        .eq-info-bar label { font-weight: 500; color: var(--gray-600); }
+        .eq-info-bar a { color: var(--primary-light); }
+        .eq-info-bar input { padding: 5px 8px; border: 1px solid var(--gray-200); border-radius: 4px; font-size: 0.85rem; flex: 1; min-width: 200px; }
+        .eq-info-bar .btn-save-link { padding: 5px 12px; }
+
+        .btn { padding: 7px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: 500; transition: opacity 0.2s; }
+        .btn:hover { opacity: 0.85; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; font-size: 0.75rem; padding: 4px 8px; }
+        .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+
+        .inspection-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--gray-50); border-radius: 4px; margin-bottom: 4px; font-size: 0.85rem; flex-wrap: wrap; }
+        .inspection-item .insp-type { font-weight: 600; min-width: 120px; }
+        .inspection-item .insp-date { color: var(--gray-600); }
+        .inspection-item .insp-next { font-weight: 500; }
+        .inspection-item .insp-next.overdue { color: var(--danger); }
+        .inspection-item .insp-next.soon { color: var(--warning); }
+        .inspection-item .insp-next.ok-status { color: var(--success); }
+        .inspection-item .insp-note { flex-basis: 100%; color: var(--gray-600); font-size: 0.8rem; margin-top: 2px; }
+
+        .doc-item { padding: 8px 10px; background: var(--gray-50); border-radius: 4px; margin-bottom: 4px; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .doc-item .doc-content { flex: 1; }
+        .doc-item .doc-title { font-weight: 600; }
+        .doc-item .doc-desc { color: var(--gray-600); margin-top: 2px; }
+        .doc-item .doc-link { margin-top: 3px; }
+        .doc-item .doc-link a { color: var(--primary-light); font-size: 0.8rem; }
+        .doc-item .doc-date { font-size: 0.75rem; color: var(--gray-600); }
+
+        .empty-state { text-align: center; padding: 16px; color: var(--gray-600); font-size: 0.85rem; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: var(--radius); padding: 24px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .modal h2 { font-size: 1.1rem; margin-bottom: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 3px; margin-bottom: 12px; }
+        .form-group label { font-size: 0.8rem; color: var(--gray-600); font-weight: 500; }
+        .form-group input, .form-group select, .form-group textarea { padding: 8px 10px; border: 1px solid var(--gray-200); border-radius: 4px; font-size: 0.9rem; font-family: inherit; width: 100%; }
+        .form-group textarea { resize: vertical; min-height: 60px; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary-light); }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+        .loading { text-align: center; padding: 40px; color: var(--gray-600); }
+
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .header { padding: 12px 16px; }
+            .header h1 { font-size: 1.1rem; }
+
+            .stats-bar { padding: 10px 12px; gap: 8px; }
+            .stat-card { min-width: 0; flex: 1 1 calc(50% - 8px); padding: 10px 12px; }
+            .stat-number { font-size: 1.3rem; }
+            .stat-label { font-size: 0.7rem; }
+            .stats-divider { display: none; }
+
+            .toolbar { padding: 10px 12px; gap: 8px; flex-direction: column; }
+            .search-box { min-width: 100%; width: 100%; }
+            .filter-select { width: 100%; }
+
+            .equipment-list { padding: 0 8px 16px; }
+            .eq-card-header { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+            .eq-id { font-size: 0.75rem; min-width: 50px; }
+            .eq-name { font-size: 0.85rem; flex-basis: calc(100% - 80px); order: -1; margin-left: 26px; }
+            .eq-status { position: absolute; }
+            .eq-card-header { position: relative; padding-left: 28px; }
+            .eq-status { left: 12px; top: 50%; transform: translateY(-50%); }
+            .eq-category-badge { font-size: 0.7rem; padding: 2px 8px; }
+            .eq-krav-badge { font-size: 0.65rem; padding: 2px 6px; }
+            .eq-next-date { font-size: 0.7rem; }
+            .eq-chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+            .eq-card.open .eq-chevron { transform: translateY(-50%) rotate(90deg); }
+
+            .eq-thumb { width: 32px; height: 32px; }
+            .eq-thumb-placeholder { width: 32px; height: 32px; font-size: 0.8rem; }
+
+            .eq-detail { padding: 0 10px 14px; }
+            .detail-grid { gap: 14px; }
+            .eq-info-bar { flex-direction: column; gap: 8px; }
+            .eq-info-bar input { min-width: 100%; }
+
+            .eq-image-section { flex-direction: column; align-items: center; }
+            .eq-image-large { max-width: 160px; max-height: 160px; }
+            .eq-image-dropzone { width: 160px; height: 120px; }
+
+            .inspection-item { font-size: 0.8rem; gap: 6px; }
+            .inspection-item .insp-type { min-width: 100%; }
+
+            .modal { padding: 18px; width: 95%; }
+
+            .equipment-list.grid-view { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+            .grid-view .eq-card-img, .grid-view .eq-card-img img { height: 120px; }
+
+            .eq-table th, .eq-table td { padding: 6px 8px; font-size: 0.75rem; }
+            .eq-table .table-thumb, .eq-table .table-thumb-empty { width: 28px; height: 28px; }
+        }
+
+        @media (max-width: 480px) {
+            .stat-card { flex: 1 1 calc(50% - 6px); padding: 8px 10px; }
+            .stat-number { font-size: 1.1rem; }
+            .eq-name { font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>Tankudstyr - Styring & Eftersyn</h1>
+        <div class="header-sub">Udstyrsstyring og lovpligtige eftersyn</div>
+    </div>
+</div>
+
+<div class="stats-bar" id="statsBar"><div class="loading">Indlæser...</div></div>
+
+<div class="toolbar">
+    <input type="text" class="search-box" id="searchBox" placeholder="Søg efter udstyr (nummer, navn, type...)">
+    <select class="filter-select" id="categoryFilter"><option value="">Alle kategorier</option></select>
+    <select class="filter-select" id="statusFilter">
+        <option value="">Alle status</option>
+        <option value="danger">Forfalden</option>
+        <option value="warning">Inden 100 dage</option>
+        <option value="ok">OK</option>
+        <option value="none">Intet eftersyn</option>
+    </select>
+    <select class="filter-select" id="kravFilter">
+        <option value="">Alle krav</option>
+        <option value="LOVPLIGTIGT">Lovpligtigt eftersyn</option>
+        <option value="INGEN">Intet krav</option>
+    </select>
+    <div class="view-toggle">
+        <button class="view-btn active" id="viewList" onclick="setView('list')" title="Listevisning">&#9776;</button>
+        <button class="view-btn" id="viewGrid" onclick="setView('grid')" title="Kortvisning">&#9638;</button>
+        <button class="view-btn" id="viewTable" onclick="setView('table')" title="Tabelvisning">&#9707;</button>
+    </div>
+</div>
+
+<div class="equipment-list" id="equipmentList"><div class="loading">Indlæser udstyr...</div></div>
+
+<!-- Inspection Modal -->
+<div class="modal-overlay" id="inspectionModal">
+    <div class="modal">
+        <h2>Tilføj eftersyn</h2>
+        <input type="hidden" id="modalEqId">
+        <div class="form-group">
+            <label>Type eftersyn</label>
+            <select id="inspType">
+                <option value="Lovpligtigt eftersyn">Lovpligtigt eftersyn</option>
+                <option value="Service">Service</option>
+                <option value="Sikkerhedsinspektion">Sikkerhedsinspektion</option>
+                <option value="Kalibrering">Kalibrering</option>
+                <option value="Trykprøvning">Trykprøvning</option>
+                <option value="Certificering">Certificering</option>
+                <option value="Anden">Anden</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Dato udført</label>
+            <input type="date" id="inspDate">
+        </div>
+        <div class="form-group">
+            <label>Næste eftersyn</label>
+            <input type="date" id="inspNextDate">
+        </div>
+        <div class="form-group">
+            <label>Udført af</label>
+            <input type="text" id="inspBy" placeholder="Navn / firma">
+        </div>
+        <div class="form-group">
+            <label>Bemærkninger</label>
+            <textarea id="inspNote" placeholder="Evt. bemærkninger..."></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeModal('inspectionModal')">Annuller</button>
+            <button class="btn btn-primary" onclick="saveInspection()">Gem eftersyn</button>
+        </div>
+    </div>
+</div>
+
+<!-- Document Modal -->
+<div class="modal-overlay" id="docModal">
+    <div class="modal">
+        <h2>Tilføj dokumentation</h2>
+        <input type="hidden" id="docEqId">
+        <div class="form-group">
+            <label>Titel</label>
+            <input type="text" id="docTitle" placeholder="F.eks. Manual, Certifikat, Reparation...">
+        </div>
+        <div class="form-group">
+            <label>Beskrivelse</label>
+            <textarea id="docDesc" placeholder="Indhold eller noter..."></textarea>
+        </div>
+        <div class="form-group">
+            <label>Link (valgfrit)</label>
+            <input type="url" id="docLink" placeholder="https://...">
+        </div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeModal('docModal')">Annuller</button>
+            <button class="btn btn-primary" onclick="saveDocument()">Gem dokumentation</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let allEquipment = [];
+let equipmentDetails = {};
+let equipmentImages = {};
+let currentView = 'list';
+
+// API helpers
+async function api(url, options = {}) {
+    if (options.body) options.headers = { 'Content-Type': 'application/json', ...options.headers };
+    const res = await fetch(url, options);
+    return res.json();
+}
+
+function formatDate(d) {
+    if (!d) return '-';
+    const date = new Date(d + 'T00:00:00');
+    return date.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function getStatus(nextInspection) {
+    if (!nextInspection) return { status: 'none', label: 'Intet eftersyn' };
+    const today = new Date(); today.setHours(0,0,0,0);
+    const next = new Date(nextInspection + 'T00:00:00');
+    const diffDays = Math.ceil((next - today) / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) return { status: 'danger', label: `Forfalden (${Math.abs(diffDays)} dage)` };
+    if (diffDays <= 100) return { status: 'warning', label: `Om ${diffDays} dage` };
+    return { status: 'ok', label: formatDate(nextInspection) };
+}
+
+function getKrav(notes) {
+    if (!notes) return { krav: '', label: '', css: '', desc: '' };
+    if (notes.startsWith('EFTERSYN:LOVPLIGTIGT')) return { krav: 'LOVPLIGTIGT', label: 'Lovpligtigt', css: 'lovpligtigt', desc: notes.split('|')[1] || '' };
+    if (notes.startsWith('EFTERSYN:INGEN')) return { krav: 'INGEN', label: 'Intet krav', css: 'ingen', desc: '' };
+    if (notes.startsWith('EFTERSYN:VURDER')) return { krav: 'VURDER', label: 'Vurder', css: 'vurder', desc: notes.split('|')[1] || '' };
+    return { krav: '', label: '', css: '', desc: '' };
+}
+
+// Load and render
+async function loadStats() {
+    const stats = await api('/api/stats');
+    document.getElementById('statsBar').innerHTML = `
+        <div class="stat-card total" onclick="filterByKrav('')"><div class="stat-number">${stats.total}</div><div class="stat-label">Totalt udstyr</div></div>
+        <div class="stat-card lovpligtigt" onclick="filterByKrav('LOVPLIGTIGT')"><div class="stat-number">${stats.lovpligtigt}</div><div class="stat-label">Lovpligtigt eftersyn</div></div>
+        <div class="stat-card ingen-krav" onclick="filterByKrav('INGEN')"><div class="stat-number">${stats.ingenKrav}</div><div class="stat-label">Intet krav</div></div>
+        <div class="stats-divider"></div>
+        <div class="stat-card ok" onclick="filterByStatus('ok')"><div class="stat-number">${stats.ok}</div><div class="stat-label">OK</div></div>
+        <div class="stat-card warning" onclick="filterByStatus('warning')"><div class="stat-number">${stats.warning}</div><div class="stat-label">Inden 100 dage</div></div>
+        <div class="stat-card danger" onclick="filterByStatus('danger')"><div class="stat-number">${stats.danger}</div><div class="stat-label">Forfalden</div></div>
+        <div class="stat-card none" onclick="filterByStatus('none')"><div class="stat-number">${stats.none}</div><div class="stat-label">Intet eftersyn</div></div>
+    `;
+}
+
+function filterByKrav(krav) {
+    document.getElementById('statusFilter').value = '';
+    document.getElementById('kravFilter').value = krav;
+    renderList();
+}
+
+function filterByStatus(status) {
+    document.getElementById('statusFilter').value = status;
+    renderList();
+}
+
+async function loadEquipment() {
+    allEquipment = await api('/api/equipment');
+    const categories = [...new Set(allEquipment.map(e => e.category))].sort();
+    const catSelect = document.getElementById('categoryFilter');
+    catSelect.innerHTML = '<option value="">Alle kategorier</option>' + categories.map(c => `<option value="${c}">${c}</option>`).join('');
+    renderList();
+}
+
+function renderList() {
+    const search = document.getElementById('searchBox').value.toLowerCase();
+    const catFilter = document.getElementById('categoryFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    const kravFilter = document.getElementById('kravFilter').value;
+
+    let filtered = allEquipment.filter(eq => {
+        if (search && !(eq.id.toLowerCase().includes(search) || eq.name.toLowerCase().includes(search) || eq.category.toLowerCase().includes(search))) return false;
+        if (catFilter && eq.category !== catFilter) return false;
+        if (statusFilter) {
+            const s = getStatus(eq.next_inspection).status;
+            if (s !== statusFilter) return false;
+        }
+        if (kravFilter) {
+            const k = getKrav(eq.notes);
+            if (k.krav !== kravFilter) return false;
+        }
+        return true;
+    });
+
+    const statusOrder = { danger: 0, warning: 1, none: 2, ok: 3 };
+    filtered.sort((a, b) => {
+        const sa = getStatus(a.next_inspection).status;
+        const sb = getStatus(b.next_inspection).status;
+        return (statusOrder[sa] ?? 9) - (statusOrder[sb] ?? 9);
+    });
+
+    const list = document.getElementById('equipmentList');
+    list.className = 'equipment-list' + (currentView === 'grid' ? ' grid-view' : currentView === 'table' ? ' table-view' : '');
+
+    if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty-state">Ingen udstyr fundet med de valgte filtre.</div>';
+        return;
+    }
+
+    if (currentView === 'table') {
+        list.innerHTML = `<table class="eq-table">
+            <thead><tr>
+                <th></th><th>Billede</th><th>ID</th><th>Navn</th><th>Kategori</th><th>Krav</th><th>Status</th><th>Næste eftersyn</th>
+            </tr></thead>
+            <tbody>${filtered.map(eq => {
+                const st = getStatus(eq.next_inspection);
+                const kr = getKrav(eq.notes);
+                return `<tr onclick="openTableDetail('${eq.id}')">
+                    <td><div class="eq-status ${st.status}" title="${st.label}"></div></td>
+                    <td><img class="table-thumb" src="/images/equipment/${eq.id}.jpg" onerror="this.outerHTML='<div class=\\'table-thumb-empty\\'>&#128247;</div>'" alt=""></td>
+                    <td style="font-weight:600;color:var(--primary)">${eq.id}</td>
+                    <td>${eq.name}</td>
+                    <td><span class="eq-category-badge">${eq.category}</span></td>
+                    <td>${kr.css ? `<span class="eq-krav-badge ${kr.css}">${kr.label}</span>` : ''}</td>
+                    <td style="font-size:0.8rem">${st.label}</td>
+                    <td style="font-size:0.8rem">${eq.next_inspection ? formatDate(eq.next_inspection) : '-'}</td>
+                </tr>`;
+            }).join('')}</tbody>
+        </table>`;
+        return;
+    }
+
+    if (currentView === 'grid') {
+        list.innerHTML = filtered.map(eq => {
+            const st = getStatus(eq.next_inspection);
+            const kr = getKrav(eq.notes);
+            return `
+            <div class="eq-card" id="card-${eq.id}">
+                <div class="eq-card-header" onclick="toggleCard('${eq.id}')">
+                    <div class="eq-card-img">
+                        <img src="/images/equipment/${eq.id}.jpg" onerror="this.outerHTML='&#128247;'" alt="${eq.name}">
+                    </div>
+                    <div class="eq-card-body">
+                        <div class="eq-name">${eq.name}</div>
+                        <div class="eq-meta">
+                            <div class="eq-status ${st.status}" title="${st.label}"></div>
+                            <div class="eq-id">${eq.id}</div>
+                            ${kr.css ? `<span class="eq-krav-badge ${kr.css}">${kr.label}</span>` : ''}
+                            <span class="eq-category-badge">${eq.category}</span>
+                        </div>
+                        ${eq.next_inspection ? `<div style="font-size:0.75rem;color:var(--gray-600)">Næste: ${formatDate(eq.next_inspection)}</div>` : ''}
+                    </div>
+                </div>
+                <div class="eq-detail" id="detail-${eq.id}">
+                    <div class="loading">Indlæser detaljer...</div>
+                </div>
+            </div>`;
+        }).join('');
+        return;
+    }
+
+    // Default: list view
+    list.innerHTML = filtered.map(eq => {
+        const st = getStatus(eq.next_inspection);
+        const kr = getKrav(eq.notes);
+        const linkIcon = eq.link ? `<a href="${eq.link}" target="_blank" class="eq-link-icon" title="Produktside" onclick="event.stopPropagation()">&#128279;</a>` : '';
+        const kravBadge = kr.css ? `<span class="eq-krav-badge ${kr.css}" title="${kr.desc}">${kr.label}</span>` : '';
+        return `
+        <div class="eq-card" id="card-${eq.id}">
+            <div class="eq-card-header" onclick="toggleCard('${eq.id}')">
+                <div class="eq-status ${st.status}" title="${st.label}"></div>
+                <img class="eq-thumb" id="thumb-${eq.id}" src="/images/equipment/${eq.id}.jpg" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" alt="">
+                <div class="eq-thumb-placeholder" style="display:none">&#128247;</div>
+                <div class="eq-id">${eq.id}</div>
+                <div class="eq-name">${eq.name}</div>
+                ${linkIcon}
+                ${kravBadge}
+                <div class="eq-category-badge">${eq.category}</div>
+                <div class="eq-next-date">${eq.next_inspection ? 'Næste: ' + formatDate(eq.next_inspection) : ''}</div>
+                <div class="eq-chevron">&#9654;</div>
+            </div>
+            <div class="eq-detail" id="detail-${eq.id}">
+                <div class="loading">Indlæser detaljer...</div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function setView(view) {
+    currentView = view;
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view' + view.charAt(0).toUpperCase() + view.slice(1)).classList.add('active');
+    renderList();
+}
+
+function openTableDetail(eqId) {
+    setView('list');
+    setTimeout(() => {
+        const card = document.getElementById('card-' + eqId);
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('open');
+            loadDetail(eqId);
+        }
+    }, 100);
+}
+
+async function toggleCard(eqId) {
+    const card = document.getElementById('card-' + eqId);
+    const isOpen = card.classList.contains('open');
+    card.classList.toggle('open');
+    if (!isOpen) {
+        await loadDetail(eqId);
+    }
+}
+
+async function loadDetail(eqId) {
+    const eq = await api('/api/equipment/' + eqId);
+    equipmentDetails[eqId] = eq;
+    const detail = document.getElementById('detail-' + eqId);
+
+    const imgRes = await api('/api/equipment/' + eqId + '/image');
+    const imgUrl = imgRes.image;
+
+    detail.innerHTML = `
+        <div class="eq-image-section">
+            <div>
+                ${imgUrl
+                    ? `<img class="eq-image-large" src="${imgUrl}?t=${Date.now()}" onclick="window.open(this.src,'_blank')" alt="${eq.name}">`
+                    : `<div class="eq-image-dropzone" id="dropzone-${eqId}" onclick="document.getElementById('fileInput-${eqId}').click()">
+                        &#128247;<br>Klik eller træk billede hertil
+                      </div>`
+                }
+                <input type="file" id="fileInput-${eqId}" accept="image/*" style="display:none" onchange="uploadImage('${eqId}', this.files[0])">
+            </div>
+            <div class="eq-image-upload">
+                ${imgUrl ? `<button class="btn btn-primary btn-sm" onclick="document.getElementById('fileInput-${eqId}').click()">Skift billede</button>` : ''}
+            </div>
+        </div>
+        <div class="eq-info-bar">
+            <label>Produktlink:</label>
+            <input type="url" id="link-${eqId}" value="${eq.link || ''}" placeholder="https://...">
+            <button class="btn btn-primary btn-sm btn-save-link" onclick="saveLink('${eqId}')">Gem link</button>
+            ${eq.link ? `<a href="${eq.link}" target="_blank">Åbn &#8599;</a>` : ''}
+        </div>
+        <div class="detail-grid">
+            <div class="detail-section">
+                <h3>Eftersyn & inspektioner <button class="btn btn-primary btn-sm" onclick="openInspectionModal('${eqId}')">+ Tilføj</button></h3>
+                ${eq.inspections.length === 0 ? '<div class="empty-state">Ingen eftersyn registreret.</div>' :
+                eq.inspections.map(insp => {
+                    let nextClass = '';
+                    if (insp.next_date) {
+                        const diff = Math.ceil((new Date(insp.next_date + 'T00:00:00') - new Date()) / (1000*60*60*24));
+                        nextClass = diff < 0 ? 'overdue' : diff <= 100 ? 'soon' : 'ok-status';
+                    }
+                    return `<div class="inspection-item">
+                        <span class="insp-type">${insp.type}</span>
+                        <span class="insp-date">Udført: ${formatDate(insp.date)}</span>
+                        ${insp.next_date ? `<span class="insp-next ${nextClass}">Næste: ${formatDate(insp.next_date)}</span>` : ''}
+                        ${insp.performed_by ? `<span class="insp-date">Af: ${insp.performed_by}</span>` : ''}
+                        <button class="btn btn-danger" onclick="deleteInspection(${insp.id}, '${eqId}')">Slet</button>
+                        ${insp.notes ? `<div class="insp-note">${insp.notes}</div>` : ''}
+                    </div>`;
+                }).join('')}
+            </div>
+            <div class="detail-section">
+                <h3>Dokumentation <button class="btn btn-success btn-sm" onclick="openDocModal('${eqId}')">+ Tilføj</button></h3>
+                ${eq.documents.length === 0 ? '<div class="empty-state">Ingen dokumentation tilføjet.</div>' :
+                eq.documents.map(doc => `<div class="doc-item">
+                    <div class="doc-content">
+                        <div class="doc-title">${doc.title}</div>
+                        ${doc.description ? `<div class="doc-desc">${doc.description}</div>` : ''}
+                        ${doc.link ? `<div class="doc-link"><a href="${doc.link}" target="_blank">${doc.link}</a></div>` : ''}
+                    </div>
+                    <div>
+                        <div class="doc-date">${formatDate(doc.created_at?.split(' ')[0])}</div>
+                        <button class="btn btn-danger" onclick="deleteDocument(${doc.id}, '${eqId}')">Slet</button>
+                    </div>
+                </div>`).join('')}
+            </div>
+        </div>
+        <div class="eq-qr-section">
+            <div id="qr-${eqId}"></div>
+            <div class="eq-qr-actions">
+                <div class="eq-qr-label">QR-kode til ${eq.name}</div>
+                <button class="btn btn-primary btn-sm" onclick="printQR('${eqId}', '${eq.name.replace(/'/g, "\\'")}')">Print QR-kode</button>
+                <button class="btn btn-sm" style="background:var(--gray-800);color:white" onclick="downloadQR('${eqId}')">Download QR</button>
+            </div>
+        </div>
+    `;
+
+    // Generate QR code
+    const qrUrl = window.location.origin + '/udstyr/' + eqId;
+    const qr = qrcode(0, 'M');
+    qr.addData(qrUrl);
+    qr.make();
+    document.getElementById('qr-' + eqId).innerHTML = qr.createImgTag(4, 8);
+
+    // Setup drag-and-drop
+    const dropzone = document.getElementById('dropzone-' + eqId);
+    if (dropzone) {
+        dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) uploadImage(eqId, file);
+        });
+    }
+}
+
+function printQR(eqId, eqName) {
+    const qrImg = document.querySelector('#qr-' + eqId + ' img');
+    if (!qrImg) return;
+    const w = window.open('', '_blank', 'width=400,height=500');
+    w.document.write(`<html><head><title>QR - ${eqId}</title>
+        <style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;}
+        img{width:200px;height:200px;} h2{margin:20px 0 5px;} p{color:#666;font-size:14px;}
+        @media print{button{display:none;}}</style></head>
+        <body><img src="${qrImg.src}"><h2>${eqId}</h2><p>${eqName}</p>
+        <p style="font-size:11px;margin-top:20px">Inter Terminals Denmark A/S</p>
+        <button onclick="window.print()" style="margin-top:20px;padding:8px 20px;cursor:pointer">Print</button></body></html>`);
+    w.document.close();
+}
+
+function downloadQR(eqId) {
+    const qrImg = document.querySelector('#qr-' + eqId + ' img');
+    if (!qrImg) return;
+    const a = document.createElement('a');
+    a.href = qrImg.src;
+    a.download = 'QR-' + eqId + '.png';
+    a.click();
+}
+
+async function uploadImage(eqId, file) {
+    if (!file) return;
+    const res = await fetch('/api/equipment/' + eqId + '/image', {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file
+    });
+    const data = await res.json();
+    if (data.success) {
+        // Update thumbnail
+        const thumb = document.getElementById('thumb-' + eqId);
+        if (thumb) { thumb.src = data.image + '?t=' + Date.now(); thumb.style.display = ''; thumb.nextElementSibling.style.display = 'none'; }
+        await loadDetail(eqId);
+    }
+}
+
+// Save product link
+async function saveLink(eqId) {
+    const link = document.getElementById('link-' + eqId).value;
+    const eq = equipmentDetails[eqId];
+    await api('/api/equipment/' + eqId, {
+        method: 'PUT',
+        body: JSON.stringify({ name: eq.name, category: eq.category, department: eq.department, location: eq.location, link, notes: eq.notes })
+    });
+    await Promise.all([loadEquipment(), loadStats()]);
+    // Re-open card
+    setTimeout(() => {
+        const card = document.getElementById('card-' + eqId);
+        if (card && !card.classList.contains('open')) card.classList.add('open');
+        loadDetail(eqId);
+    }, 100);
+}
+
+// Inspection functions
+function openInspectionModal(eqId) {
+    document.getElementById('modalEqId').value = eqId;
+    document.getElementById('inspDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('inspNextDate').value = '';
+    document.getElementById('inspBy').value = '';
+    document.getElementById('inspNote').value = '';
+    document.getElementById('inspType').value = 'Lovpligtigt eftersyn';
+    document.getElementById('inspectionModal').classList.add('active');
+}
+
+async function saveInspection() {
+    const eqId = document.getElementById('modalEqId').value;
+    const data = {
+        equipment_id: eqId,
+        type: document.getElementById('inspType').value,
+        date: document.getElementById('inspDate').value,
+        next_date: document.getElementById('inspNextDate').value || null,
+        performed_by: document.getElementById('inspBy').value,
+        notes: document.getElementById('inspNote').value,
+    };
+    if (!data.date) { alert('Vælg en dato'); return; }
+    await api('/api/inspections', { method: 'POST', body: JSON.stringify(data) });
+    closeModal('inspectionModal');
+    await Promise.all([loadEquipment(), loadStats()]);
+    setTimeout(() => {
+        const card = document.getElementById('card-' + eqId);
+        if (card) { card.classList.add('open'); loadDetail(eqId); }
+    }, 100);
+}
+
+async function deleteInspection(inspId, eqId) {
+    if (!confirm('Slet dette eftersyn?')) return;
+    await api('/api/inspections/' + inspId, { method: 'DELETE' });
+    await Promise.all([loadEquipment(), loadStats()]);
+    setTimeout(() => {
+        const card = document.getElementById('card-' + eqId);
+        if (card) { card.classList.add('open'); loadDetail(eqId); }
+    }, 100);
+}
+
+// Document functions
+function openDocModal(eqId) {
+    document.getElementById('docEqId').value = eqId;
+    document.getElementById('docTitle').value = '';
+    document.getElementById('docDesc').value = '';
+    document.getElementById('docLink').value = '';
+    document.getElementById('docModal').classList.add('active');
+}
+
+async function saveDocument() {
+    const eqId = document.getElementById('docEqId').value;
+    const data = {
+        equipment_id: eqId,
+        title: document.getElementById('docTitle').value,
+        description: document.getElementById('docDesc').value,
+        link: document.getElementById('docLink').value,
+    };
+    if (!data.title) { alert('Angiv en titel'); return; }
+    await api('/api/documents', { method: 'POST', body: JSON.stringify(data) });
+    closeModal('docModal');
+    await loadDetail(eqId);
+}
+
+async function deleteDocument(docId, eqId) {
+    if (!confirm('Slet denne dokumentation?')) return;
+    await api('/api/documents/' + docId, { method: 'DELETE' });
+    await loadDetail(eqId);
+}
+
+// Modal
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+document.getElementById('inspectionModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal('inspectionModal'); });
+document.getElementById('docModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal('docModal'); });
+
+// Search & filter
+document.getElementById('searchBox').addEventListener('input', renderList);
+document.getElementById('categoryFilter').addEventListener('change', renderList);
+document.getElementById('statusFilter').addEventListener('change', renderList);
+document.getElementById('kravFilter').addEventListener('change', renderList);
+
+// Init
+loadStats();
+loadEquipment();
+</script>
+</body>
+</html>

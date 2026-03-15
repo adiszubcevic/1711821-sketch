@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Udstyr - Tankudstyr</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --primary: #1a5276;
+            --primary-light: #2980b9;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --gray-50: #f8f9fa;
+            --gray-100: #ecf0f1;
+            --gray-200: #d5dbdb;
+            --gray-600: #7f8c8d;
+            --gray-800: #2c3e50;
+            --radius: 8px;
+        }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--gray-50); color: var(--gray-800); }
+
+        .header { background: var(--primary); color: white; padding: 16px 20px; }
+        .header h1 { font-size: 1.1rem; font-weight: 600; }
+        .header-sub { font-size: 0.7rem; color: rgba(255,255,255,0.7); margin-top: 2px; }
+        .header a { color: rgba(255,255,255,0.8); text-decoration: none; font-size: 0.8rem; }
+
+        .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+
+        .eq-image { width: 100%; max-height: 300px; object-fit: cover; border-radius: var(--radius); margin-bottom: 16px; border: 1px solid var(--gray-200); }
+        .eq-image-empty { width: 100%; height: 180px; background: var(--gray-100); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; color: var(--gray-600); font-size: 3rem; margin-bottom: 16px; }
+
+        .eq-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 4px; }
+        .eq-id { font-size: 0.85rem; color: var(--primary); font-weight: 600; margin-bottom: 12px; }
+
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; margin-right: 6px; margin-bottom: 8px; }
+        .badge.lovpligtigt { background: #fdedec; color: var(--danger); border: 1px solid var(--danger); }
+        .badge.ingen { background: #eafaf1; color: var(--success); border: 1px solid var(--success); }
+        .badge.vurder { background: #fef9e7; color: var(--warning); border: 1px solid var(--warning); }
+        .badge.category { background: var(--gray-100); color: var(--gray-600); }
+        .badge.status-ok { background: #eafaf1; color: var(--success); border: 1px solid var(--success); }
+        .badge.status-warning { background: #fef9e7; color: var(--warning); border: 1px solid var(--warning); }
+        .badge.status-danger { background: #fdedec; color: var(--danger); border: 1px solid var(--danger); }
+
+        .section { background: white; border-radius: var(--radius); padding: 16px; margin-bottom: 12px; border: 1px solid var(--gray-200); }
+        .section h2 { font-size: 0.9rem; color: var(--primary); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--gray-100); }
+
+        .info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--gray-50); font-size: 0.85rem; }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { color: var(--gray-600); font-weight: 500; }
+        .info-value { text-align: right; max-width: 60%; word-break: break-word; }
+        .info-value a { color: var(--primary-light); }
+
+        .insp-card { background: var(--gray-50); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.85rem; }
+        .insp-card:last-child { margin-bottom: 0; }
+        .insp-type { font-weight: 600; margin-bottom: 4px; }
+        .insp-meta { color: var(--gray-600); font-size: 0.8rem; }
+        .insp-next { font-weight: 500; }
+        .insp-next.overdue { color: var(--danger); }
+        .insp-next.soon { color: var(--warning); }
+        .insp-next.ok { color: var(--success); }
+
+        .doc-card { background: var(--gray-50); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.85rem; }
+        .doc-title { font-weight: 600; }
+        .doc-desc { color: var(--gray-600); margin-top: 2px; }
+        .doc-link a { color: var(--primary-light); font-size: 0.8rem; }
+
+        .krav-desc { font-size: 0.8rem; color: var(--gray-600); margin-top: 4px; line-height: 1.4; }
+
+        .empty { text-align: center; color: var(--gray-600); padding: 16px; font-size: 0.85rem; }
+        .loading { text-align: center; padding: 60px 20px; color: var(--gray-600); font-size: 1rem; }
+        .error { text-align: center; padding: 60px 20px; color: var(--danger); }
+
+        .back-link { display: inline-block; margin-top: 12px; margin-bottom: 8px; color: var(--primary-light); text-decoration: none; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Tankudstyr - Inter Terminals Denmark</h1>
+    <div class="header-sub">Udstyrsstyring og lovpligtige eftersyn</div>
+</div>
+
+<div class="container" id="content">
+    <div class="loading">Indlæser udstyr...</div>
+</div>
+
+<script>
+const eqId = window.location.pathname.split('/').pop();
+
+function formatDate(d) {
+    if (!d) return '-';
+    const date = new Date(d + 'T00:00:00');
+    return date.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function getKrav(notes) {
+    if (!notes) return null;
+    if (notes.startsWith('EFTERSYN:LOVPLIGTIGT')) return { label: 'Lovpligtigt eftersyn', css: 'lovpligtigt', desc: notes.split('|')[1] || '' };
+    if (notes.startsWith('EFTERSYN:INGEN')) return { label: 'Intet krav', css: 'ingen', desc: notes.split('|')[1] || '' };
+    if (notes.startsWith('EFTERSYN:VURDER')) return { label: 'Vurder', css: 'vurder', desc: notes.split('|')[1] || '' };
+    return null;
+}
+
+async function load() {
+    const container = document.getElementById('content');
+    try {
+        const res = await fetch('/api/equipment/' + eqId);
+        if (!res.ok) { container.innerHTML = '<div class="error">Udstyr ikke fundet.</div>'; return; }
+        const eq = await res.json();
+
+        const imgRes = await fetch('/api/equipment/' + eqId + '/image');
+        const imgData = await imgRes.json();
+
+        const kr = getKrav(eq.notes);
+        const today = new Date(); today.setHours(0,0,0,0);
+
+        // Find next inspection
+        let nextInsp = null;
+        for (const insp of eq.inspections) {
+            if (insp.next_date && (!nextInsp || insp.next_date < nextInsp)) nextInsp = insp.next_date;
+        }
+        let statusBadge = '';
+        if (nextInsp) {
+            const diff = Math.ceil((new Date(nextInsp + 'T00:00:00') - today) / (1000*60*60*24));
+            if (diff < 0) statusBadge = `<span class="badge status-danger">Forfalden (${Math.abs(diff)} dage)</span>`;
+            else if (diff <= 100) statusBadge = `<span class="badge status-warning">Om ${diff} dage</span>`;
+            else statusBadge = `<span class="badge status-ok">OK</span>`;
+        }
+
+        document.title = `${eq.name} - Tankudstyr`;
+
+        container.innerHTML = `
+            <a href="/" class="back-link">&larr; Tilbage til oversigt</a>
+
+            ${imgData.image
+                ? `<img class="eq-image" src="${imgData.image}" alt="${eq.name}">`
+                : `<div class="eq-image-empty">&#128247;</div>`
+            }
+
+            <div class="eq-title">${eq.name}</div>
+            <div class="eq-id">${eq.id}</div>
+
+            <div style="margin-bottom:12px">
+                <span class="badge category">${eq.category}</span>
+                ${kr ? `<span class="badge ${kr.css}">${kr.label}</span>` : ''}
+                ${statusBadge}
+            </div>
+
+            ${kr && kr.desc ? `<div class="krav-desc">${kr.desc}</div>` : ''}
+
+            <div class="section">
+                <h2>Udstyrsinfo</h2>
+                ${eq.location ? `<div class="info-row"><span class="info-label">Placering</span><span class="info-value">${eq.location}</span></div>` : ''}
+                ${eq.department ? `<div class="info-row"><span class="info-label">Afdeling</span><span class="info-value">${eq.department}</span></div>` : ''}
+                ${eq.link ? `<div class="info-row"><span class="info-label">Produktlink</span><span class="info-value"><a href="${eq.link}" target="_blank">Åbn &#8599;</a></span></div>` : ''}
+                ${nextInsp ? `<div class="info-row"><span class="info-label">Næste eftersyn</span><span class="info-value">${formatDate(nextInsp)}</span></div>` : ''}
+            </div>
+
+            <div class="section">
+                <h2>Eftersyn & inspektioner (${eq.inspections.length})</h2>
+                ${eq.inspections.length === 0 ? '<div class="empty">Ingen eftersyn registreret.</div>' :
+                eq.inspections.map(insp => {
+                    let nextClass = '';
+                    if (insp.next_date) {
+                        const diff = Math.ceil((new Date(insp.next_date + 'T00:00:00') - today) / (1000*60*60*24));
+                        nextClass = diff < 0 ? 'overdue' : diff <= 100 ? 'soon' : 'ok';
+                    }
+                    return `<div class="insp-card">
+                        <div class="insp-type">${insp.type}</div>
+                        <div class="insp-meta">Udført: ${formatDate(insp.date)}${insp.performed_by ? ` | Af: ${insp.performed_by}` : ''}</div>
+                        ${insp.next_date ? `<div class="insp-next ${nextClass}">Næste: ${formatDate(insp.next_date)}</div>` : ''}
+                        ${insp.notes ? `<div class="insp-meta" style="margin-top:4px">${insp.notes}</div>` : ''}
+                    </div>`;
+                }).join('')}
+            </div>
+
+            <div class="section">
+                <h2>Dokumentation (${eq.documents.length})</h2>
+                ${eq.documents.length === 0 ? '<div class="empty">Ingen dokumentation.</div>' :
+                eq.documents.map(doc => `<div class="doc-card">
+                    <div class="doc-title">${doc.title}</div>
+                    ${doc.description ? `<div class="doc-desc">${doc.description}</div>` : ''}
+                    ${doc.link ? `<div class="doc-link"><a href="${doc.link}" target="_blank">${doc.link}</a></div>` : ''}
+                </div>`).join('')}
+            </div>
+        `;
+    } catch(e) {
+        container.innerHTML = '<div class="error">Fejl ved indlæsning.</div>';
+    }
+}
+
+load();
+</script>
+</body>
+</html>

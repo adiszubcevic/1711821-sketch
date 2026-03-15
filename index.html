@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tankudstyr - Udstyrsstyring & Eftersyn</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --primary: #1a5276;
+            --primary-light: #2980b9;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --gray-50: #f8f9fa;
+            --gray-100: #ecf0f1;
+            --gray-200: #d5dbdb;
+            --gray-600: #7f8c8d;
+            --gray-800: #2c3e50;
+            --radius: 8px;
+        }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--gray-50); color: var(--gray-800); }
+
+        /* Header */
+        .header { background: var(--primary); color: white; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+        .header h1 { font-size: 1.4rem; font-weight: 600; }
+        .header-actions { display: flex; gap: 10px; }
+        .header-btn { background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 8px 16px; border-radius: var(--radius); cursor: pointer; font-size: 0.85rem; transition: background 0.2s; }
+        .header-btn:hover { background: rgba(255,255,255,0.25); }
+
+        /* Stats bar */
+        .stats-bar { display: flex; gap: 16px; padding: 16px 24px; background: white; border-bottom: 1px solid var(--gray-200); flex-wrap: wrap; }
+        .stat-card { padding: 12px 20px; border-radius: var(--radius); border-left: 4px solid; min-width: 160px; }
+        .stat-card.total { border-color: var(--primary); background: #eaf2f8; }
+        .stat-card.ok { border-color: var(--success); background: #eafaf1; }
+        .stat-card.warning { border-color: var(--warning); background: #fef9e7; }
+        .stat-card.danger { border-color: var(--danger); background: #fdedec; }
+        .stat-card.none { border-color: var(--gray-600); background: var(--gray-100); }
+        .stat-number { font-size: 1.5rem; font-weight: 700; }
+        .stat-label { font-size: 0.8rem; color: var(--gray-600); margin-top: 2px; }
+
+        /* Toolbar */
+        .toolbar { padding: 16px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .search-box { flex: 1; min-width: 250px; padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
+        .search-box:focus { border-color: var(--primary-light); }
+        .filter-select { padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 0.9rem; background: white; cursor: pointer; }
+        .filter-select:focus { outline: none; border-color: var(--primary-light); }
+
+        /* Equipment list */
+        .equipment-list { padding: 0 24px 24px; }
+        .eq-card { background: white; border-radius: var(--radius); margin-bottom: 8px; border: 1px solid var(--gray-200); overflow: hidden; transition: box-shadow 0.2s; }
+        .eq-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .eq-card-header { display: flex; align-items: center; padding: 14px 18px; cursor: pointer; gap: 14px; }
+        .eq-status { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+        .eq-status.ok { background: var(--success); }
+        .eq-status.warning { background: var(--warning); }
+        .eq-status.danger { background: var(--danger); animation: pulse 2s infinite; }
+        .eq-status.none { background: var(--gray-200); border: 2px solid var(--gray-600); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .eq-id { font-weight: 600; color: var(--primary); font-size: 0.85rem; min-width: 60px; }
+        .eq-name { flex: 1; font-size: 0.95rem; }
+        .eq-category-badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; background: var(--gray-100); color: var(--gray-600); white-space: nowrap; }
+        .eq-next-date { font-size: 0.8rem; color: var(--gray-600); white-space: nowrap; }
+        .eq-chevron { color: var(--gray-600); transition: transform 0.2s; font-size: 0.8rem; }
+        .eq-card.open .eq-chevron { transform: rotate(90deg); }
+
+        /* Detail panel */
+        .eq-detail { display: none; padding: 0 18px 18px; border-top: 1px solid var(--gray-100); }
+        .eq-card.open .eq-detail { display: block; }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .detail-grid { grid-template-columns: 1fr; } }
+        .detail-section h3 { font-size: 0.9rem; color: var(--primary); margin-bottom: 10px; padding-bottom: 4px; border-bottom: 2px solid var(--gray-100); }
+        .detail-section { margin-top: 14px; }
+
+        /* Forms */
+        .form-row { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-end; flex-wrap: wrap; }
+        .form-group { display: flex; flex-direction: column; gap: 3px; }
+        .form-group label { font-size: 0.75rem; color: var(--gray-600); font-weight: 500; }
+        .form-group input, .form-group select, .form-group textarea { padding: 7px 10px; border: 1px solid var(--gray-200); border-radius: 4px; font-size: 0.85rem; font-family: inherit; }
+        .form-group textarea { resize: vertical; min-height: 60px; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary-light); }
+        .btn { padding: 7px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: 500; transition: opacity 0.2s; }
+        .btn:hover { opacity: 0.85; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; font-size: 0.75rem; padding: 4px 8px; }
+        .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+
+        /* Inspection list */
+        .inspection-list { margin-top: 8px; }
+        .inspection-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--gray-50); border-radius: 4px; margin-bottom: 4px; font-size: 0.85rem; flex-wrap: wrap; }
+        .inspection-item .insp-type { font-weight: 600; min-width: 120px; }
+        .inspection-item .insp-date { color: var(--gray-600); }
+        .inspection-item .insp-next { font-weight: 500; }
+        .inspection-item .insp-next.overdue { color: var(--danger); }
+        .inspection-item .insp-next.soon { color: var(--warning); }
+        .inspection-item .insp-next.ok { color: var(--success); }
+        .inspection-item .insp-note { flex-basis: 100%; color: var(--gray-600); font-size: 0.8rem; margin-top: 2px; }
+
+        /* Notes */
+        .note-item { padding: 8px 10px; background: var(--gray-50); border-radius: 4px; margin-bottom: 4px; font-size: 0.85rem; }
+        .note-item .note-date { font-size: 0.75rem; color: var(--gray-600); }
+        .note-item .note-text { margin-top: 3px; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: var(--radius); padding: 24px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .modal h2 { font-size: 1.1rem; margin-bottom: 16px; }
+        .modal .form-group { margin-bottom: 12px; }
+        .modal .form-group input, .modal .form-group select, .modal .form-group textarea { width: 100%; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+
+        /* Empty state */
+        .empty-state { text-align: center; padding: 16px; color: var(--gray-600); font-size: 0.85rem; }
+
+        /* Export info */
+        .export-info { font-size: 0.75rem; color: rgba(255,255,255,0.7); }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>Tankudstyr - Styring & Eftersyn</h1>
+        <div class="export-info">Udstyrsstyring og lovpligtige eftersyn</div>
+    </div>
+    <div class="header-actions">
+        <button class="header-btn" onclick="exportData()">Eksporter data</button>
+        <button class="header-btn" onclick="document.getElementById('importFile').click()">Importer data</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+</div>
+
+<div class="stats-bar" id="statsBar"></div>
+
+<div class="toolbar">
+    <input type="text" class="search-box" id="searchBox" placeholder="Sog efter udstyr (nummer, navn, type...)">
+    <select class="filter-select" id="categoryFilter">
+        <option value="">Alle kategorier</option>
+    </select>
+    <select class="filter-select" id="statusFilter">
+        <option value="">Alle status</option>
+        <option value="danger">Forfalden</option>
+        <option value="warning">Inden 30 dage</option>
+        <option value="ok">OK</option>
+        <option value="none">Intet eftersyn</option>
+    </select>
+</div>
+
+<div class="equipment-list" id="equipmentList"></div>
+
+<!-- Inspection Modal -->
+<div class="modal-overlay" id="inspectionModal">
+    <div class="modal">
+        <h2>Tilfoej eftersyn</h2>
+        <input type="hidden" id="modalEqId">
+        <div class="form-group">
+            <label>Type eftersyn</label>
+            <select id="inspType">
+                <option value="Lovpligtigt eftersyn">Lovpligtigt eftersyn</option>
+                <option value="Service">Service</option>
+                <option value="Sikkerhedsinspektion">Sikkerhedsinspektion</option>
+                <option value="Kalibrering">Kalibrering</option>
+                <option value="Trykprøvning">Trykprovning</option>
+                <option value="Certificering">Certificering</option>
+                <option value="Anden">Anden</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Dato udfort</label>
+            <input type="date" id="inspDate">
+        </div>
+        <div class="form-group">
+            <label>Naeste eftersyn</label>
+            <input type="date" id="inspNextDate">
+        </div>
+        <div class="form-group">
+            <label>Udfort af</label>
+            <input type="text" id="inspBy" placeholder="Navn / firma">
+        </div>
+        <div class="form-group">
+            <label>Bemærkninger</label>
+            <textarea id="inspNote" placeholder="Evt. bemærkninger..."></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeModal()">Annuller</button>
+            <button class="btn btn-primary" onclick="saveInspection()">Gem eftersyn</button>
+        </div>
+    </div>
+</div>
+
+<!-- Note Modal -->
+<div class="modal-overlay" id="noteModal">
+    <div class="modal">
+        <h2>Tilfoej dokumentation / note</h2>
+        <input type="hidden" id="noteEqId">
+        <div class="form-group">
+            <label>Titel</label>
+            <input type="text" id="noteTitle" placeholder="F.eks. Manual, Certifikat, Reparation...">
+        </div>
+        <div class="form-group">
+            <label>Beskrivelse / note</label>
+            <textarea id="noteText" placeholder="Indhold, link til dokument, osv."></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeNoteModal()">Annuller</button>
+            <button class="btn btn-primary" onclick="saveNote()">Gem note</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Equipment data from Excel
+const EQUIPMENT = [
+    { id: "P00001", name: "Staldskraber 1, SPR 910 Vario Pro, 10-2023-502455", dept: "", category: "Staldskraber" },
+    { id: "P00002", name: "Staldskraber 2, SPR910 Vario Pro., 12-2022-501970", dept: "", category: "Staldskraber" },
+    { id: "P00003", name: "Staldskraber 3, SPR910 Vario Pro, 10-2023-502454", dept: "", category: "Staldskraber" },
+    { id: "P00004", name: "Staldskraber 4, SPR910 Vario Pro, Westermann", dept: "", category: "Staldskraber" },
+    { id: "P00005", name: "Pumpe, Type J85TWSF, S97468 Varisco", dept: "", category: "Pumpe" },
+    { id: "P00006", name: "Pumpe Nord DriveStorm, Type 32-132SH/TF, 202159662-100 27177496", dept: "", category: "Pumpe" },
+    { id: "P00007", name: "Pumpe Desmi, Type 160/A-01, 52498-01-01", dept: "", category: "Pumpe" },
+    { id: "P00008", name: "AT Renser Kent, Model 9425, 092118441", dept: "", category: "Renser" },
+    { id: "P00009", name: "Hotbox Kent, Model Hotbox 300, 08221329", dept: "", category: "Hotbox" },
+    { id: "P00010", name: "Pumpe Biltema, Vand art. 17-682, 009742207510", dept: "", category: "Pumpe" },
+    { id: "P00011", name: "Pumpe Biltema, Vand art. 17-682, 009412117380", dept: "", category: "Pumpe" },
+    { id: "P00012", name: "Pumpe Biltema, Vand art. 17-682, 006402207511", dept: "", category: "Pumpe" },
+    { id: "P00013", name: "Hotbox Kent, model Hotbox 300 DB, 09211843", dept: "", category: "Hotbox" },
+    { id: "P00014", name: "Hojtryksrenser Kent, model 9425, 09211840", dept: "", category: "Renser" },
+    { id: "P00015", name: "Skovl til Avant, 2 meter bred", dept: "", category: "Tilbehor" },
+    { id: "P00016", name: "Skovl til Avant, 80 cm bred", dept: "", category: "Tilbehor" },
+    { id: "P00017", name: "Skovl til Avant, 140 cm bred", dept: "", category: "Tilbehor" },
+    { id: "P00018", name: "Power Packs Desmi, compag DSPP 50-50 kw, 225793", dept: "", category: "Power Pack" },
+    { id: "P00019", name: "Minilæsser Agri, Agrione A600 Vang Tele, M321480", dept: "", category: "Minilæsser" },
+    { id: "P00020", name: "Gafler til Agri, PFF/Avant/950, V1872", dept: "", category: "Tilbehor" },
+    { id: "P00021", name: "Vandtankvogn", dept: "", category: "Vogn" },
+    { id: "P00022", name: "Flydestation Luft, Klinger Born, mod.nr. 02384155/4917, 172492203", dept: "", category: "Flydestation" },
+    { id: "P00023", name: "Trailer Brenderup, 55R-010400", dept: "", category: "Trailer" },
+    { id: "P00024", name: "Trailer Variant, KF20Z, 86J2652.503, 2112996043", dept: "", category: "Trailer" },
+    { id: "P00025", name: "Ventilator 1 til tank", dept: "", category: "Ventilator" },
+    { id: "P00026", name: "Ventilator 2 til tank", dept: "", category: "Ventilator" },
+    { id: "P00027", name: "Ventilator 3 til tank", dept: "", category: "Ventilator" },
+    { id: "P00028", name: "Ventilator 4 til tank", dept: "", category: "Ventilator" },
+    { id: "P00029", name: "Ventilator 5 til tank", dept: "", category: "Ventilator" },
+    { id: "P00030", name: "Ventilator 6 til tank", dept: "", category: "Ventilator" },
+    { id: "P00031", name: "Skraber til Avant, 2 meter", dept: "", category: "Tilbehor" },
+    { id: "P00032", name: "Skraber til Avant, 2130 cm", dept: "", category: "Tilbehor" },
+    { id: "P00033", name: "Skraber til Avant, 140 cm", dept: "", category: "Tilbehor" },
+    { id: "P00034", name: "Dykpumpe 1, lille, med C-Storz", dept: "", category: "Dykpumpe" },
+    { id: "P00035", name: "Dykpumpe 2, lille, med C-Storz", dept: "", category: "Dykpumpe" },
+    { id: "P00036", name: "Dykpumpe 3, lille, med C-Storz", dept: "", category: "Dykpumpe" },
+    { id: "P00037", name: "Dykpumpe Desmi, 250 DUAL/A-01, 498089-01-02", dept: "", category: "Dykpumpe" },
+    { id: "P00038", name: "Pumpe Desmi, AL75 3\", Lobepumpe, LP 011", dept: "", category: "Pumpe" },
+    { id: "P00039", name: "Hotbox Kent, 025, 10221654", dept: "", category: "Hotbox" },
+    { id: "P00040", name: "Olieudskiller, Klasse 1, seperator system Class 1", dept: "", category: "Olieudskiller" },
+    { id: "P00041", name: "Pumpe Desmi, AL75 3\", Lobepumpe PL 007", dept: "", category: "Pumpe" },
+    { id: "P00042", name: "El-kedel, Caldare, Maxi 60, 17.0908, 11139672", dept: "", category: "El-kedel" },
+    { id: "P00043", name: "SMS modul, El-skab", dept: "", category: "El-skab" },
+    { id: "P00044", name: "Filter vand, Smartflow 125", dept: "", category: "Filter" },
+    { id: "P00045", name: "Redningsbare, Helicopter basket", dept: "", category: "Sikkerhedsudstyr" },
+    { id: "P00046", name: "Avant, M505E1BCT, 846631725", dept: "GOT", category: "Avant" },
+    { id: "P00047", name: "Avant, M505MBCX, 852451734", dept: "GOT", category: "Avant" },
+    { id: "P00049", name: "Tankprojektor 1", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00050", name: "Tankprojektor 2", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00052", name: "Tankprojektor 3", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00053", name: "Tankprojektor 4", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00054", name: "Tankprojektor 5", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00055", name: "Tankprojektor 6", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00056", name: "Tankprojektor 7", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00057", name: "Tankprojektor 8", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00058", name: "Tankprojektor 9", dept: "GOT", category: "Tankprojektor" },
+    { id: "P00059", name: "Tankcontainer nr. 1260", dept: "GOT", category: "Tankcontainer" },
+    { id: "P00060", name: "Tankcontainer nr. 02844", dept: "GOT", category: "Tankcontainer" },
+    { id: "P00061", name: "Tankcontainer nr. 9259", dept: "GOT", category: "Tankcontainer" },
+    { id: "P00062", name: "Tankcontainer nr. 052206", dept: "GOT", category: "Tankcontainer" },
+    { id: "P00063", name: "Tankcontainer nr. 94501", dept: "GOT", category: "Tankcontainer" },
+    { id: "P00064", name: "Tankcontainer nr. 105154", dept: "GOT", category: "Tankcontainer" },
+    { id: "P00065", name: "Stalramme til Tankcontainer nr. 1260", dept: "GOT", category: "Stalramme" },
+    { id: "P00066", name: "Stalramme til Tankcontainer nr. 02844", dept: "GOT", category: "Stalramme" },
+    { id: "P00067", name: "Stalramme til Tankcontainer nr. 9259", dept: "GOT", category: "Stalramme" },
+    { id: "P00068", name: "Stalramme til Tankcontainer nr. 052206", dept: "GOT", category: "Stalramme" },
+    { id: "P00069", name: "Stalramme til Tankcontainer nr. 94501", dept: "GOT", category: "Stalramme" },
+    { id: "P00070", name: "Stalramme til Tankcontainer nr. 105154", dept: "GOT", category: "Stalramme" },
+];
+
+// State management with localStorage
+const STORAGE_KEY = "tankudstyr_data";
+
+function loadState() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+    return { inspections: {}, notes: {} };
+}
+
+function saveState(state) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+// Get inspection status for equipment
+function getEquipmentStatus(eqId) {
+    const inspections = state.inspections[eqId] || [];
+    if (inspections.length === 0) return { status: "none", label: "Intet eftersyn", nextDate: null };
+
+    let earliestNext = null;
+    for (const insp of inspections) {
+        if (insp.nextDate) {
+            const d = new Date(insp.nextDate);
+            if (!earliestNext || d < earliestNext) earliestNext = d;
+        }
+    }
+
+    if (!earliestNext) return { status: "ok", label: "OK", nextDate: null };
+
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const diffDays = Math.ceil((earliestNext - today) / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) return { status: "danger", label: `Forfalden (${Math.abs(diffDays)} dage)`, nextDate: earliestNext };
+    if (diffDays <= 30) return { status: "warning", label: `Om ${diffDays} dage`, nextDate: earliestNext };
+    return { status: "ok", label: formatDate(earliestNext), nextDate: earliestNext };
+}
+
+function formatDate(d) {
+    if (!d) return "-";
+    if (typeof d === "string") d = new Date(d);
+    return d.toLocaleDateString("da-DK", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+// Get unique categories
+function getCategories() {
+    return [...new Set(EQUIPMENT.map(e => e.category))].sort();
+}
+
+// Render stats
+function renderStats() {
+    let total = EQUIPMENT.length, ok = 0, warning = 0, danger = 0, none = 0;
+    for (const eq of EQUIPMENT) {
+        const s = getEquipmentStatus(eq.id).status;
+        if (s === "ok") ok++;
+        else if (s === "warning") warning++;
+        else if (s === "danger") danger++;
+        else none++;
+    }
+    document.getElementById("statsBar").innerHTML = `
+        <div class="stat-card total"><div class="stat-number">${total}</div><div class="stat-label">Totalt udstyr</div></div>
+        <div class="stat-card ok"><div class="stat-number">${ok}</div><div class="stat-label">OK</div></div>
+        <div class="stat-card warning"><div class="stat-number">${warning}</div><div class="stat-label">Inden 30 dage</div></div>
+        <div class="stat-card danger"><div class="stat-number">${danger}</div><div class="stat-label">Forfalden</div></div>
+        <div class="stat-card none"><div class="stat-number">${none}</div><div class="stat-label">Intet eftersyn</div></div>
+    `;
+}
+
+// Render category filter
+function renderCategoryFilter() {
+    const sel = document.getElementById("categoryFilter");
+    const cats = getCategories();
+    sel.innerHTML = '<option value="">Alle kategorier</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join("");
+}
+
+// Render equipment list
+function renderEquipment() {
+    const search = document.getElementById("searchBox").value.toLowerCase();
+    const catFilter = document.getElementById("categoryFilter").value;
+    const statusFilter = document.getElementById("statusFilter").value;
+
+    let filtered = EQUIPMENT.filter(eq => {
+        if (search && !(eq.id.toLowerCase().includes(search) || eq.name.toLowerCase().includes(search) || eq.category.toLowerCase().includes(search))) return false;
+        if (catFilter && eq.category !== catFilter) return false;
+        if (statusFilter) {
+            const s = getEquipmentStatus(eq.id).status;
+            if (s !== statusFilter) return false;
+        }
+        return true;
+    });
+
+    // Sort: danger first, then warning, then none, then ok
+    const statusOrder = { danger: 0, warning: 1, none: 2, ok: 3 };
+    filtered.sort((a, b) => {
+        const sa = getEquipmentStatus(a.id).status;
+        const sb = getEquipmentStatus(b.id).status;
+        return (statusOrder[sa] ?? 9) - (statusOrder[sb] ?? 9);
+    });
+
+    const list = document.getElementById("equipmentList");
+    if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty-state">Ingen udstyr fundet med de valgte filtre.</div>';
+        return;
+    }
+
+    list.innerHTML = filtered.map(eq => {
+        const eqStatus = getEquipmentStatus(eq.id);
+        const inspections = state.inspections[eq.id] || [];
+        const notes = state.notes[eq.id] || [];
+
+        return `
+        <div class="eq-card" id="card-${eq.id}">
+            <div class="eq-card-header" onclick="toggleCard('${eq.id}')">
+                <div class="eq-status ${eqStatus.status}" title="${eqStatus.label}"></div>
+                <div class="eq-id">${eq.id}</div>
+                <div class="eq-name">${eq.name}</div>
+                <div class="eq-category-badge">${eq.category}</div>
+                <div class="eq-next-date">${eqStatus.nextDate ? 'Næste: ' + formatDate(eqStatus.nextDate) : ''}</div>
+                <div class="eq-chevron">&#9654;</div>
+            </div>
+            <div class="eq-detail">
+                <div class="detail-grid">
+                    <div class="detail-section">
+                        <h3>Eftersyn & inspektioner</h3>
+                        <button class="btn btn-primary btn-sm" onclick="openInspectionModal('${eq.id}')">+ Tilfoej eftersyn</button>
+                        <div class="inspection-list">
+                            ${inspections.length === 0 ? '<div class="empty-state">Ingen eftersyn registreret endnu.</div>' :
+                            inspections.map((insp, idx) => {
+                                let nextClass = "";
+                                if (insp.nextDate) {
+                                    const diff = Math.ceil((new Date(insp.nextDate) - new Date()) / (1000*60*60*24));
+                                    nextClass = diff < 0 ? "overdue" : diff <= 30 ? "soon" : "ok";
+                                }
+                                return `<div class="inspection-item">
+                                    <span class="insp-type">${insp.type}</span>
+                                    <span class="insp-date">Udfort: ${formatDate(insp.date)}</span>
+                                    ${insp.nextDate ? `<span class="insp-next ${nextClass}">Næste: ${formatDate(insp.nextDate)}</span>` : ''}
+                                    ${insp.by ? `<span class="insp-date">Af: ${insp.by}</span>` : ''}
+                                    <button class="btn btn-danger" onclick="deleteInspection('${eq.id}', ${idx})">Slet</button>
+                                    ${insp.note ? `<div class="insp-note">${insp.note}</div>` : ''}
+                                </div>`;
+                            }).join("")}
+                        </div>
+                    </div>
+                    <div class="detail-section">
+                        <h3>Dokumentation & noter</h3>
+                        <button class="btn btn-success btn-sm" onclick="openNoteModal('${eq.id}')">+ Tilfoej note</button>
+                        <div class="inspection-list">
+                            ${notes.length === 0 ? '<div class="empty-state">Ingen dokumentation tilfojet endnu.</div>' :
+                            notes.map((note, idx) => `<div class="note-item">
+                                <div class="note-date">${formatDate(note.date)} - <strong>${note.title}</strong>
+                                    <button class="btn btn-danger" onclick="deleteNote('${eq.id}', ${idx})" style="margin-left:8px">Slet</button>
+                                </div>
+                                <div class="note-text">${note.text}</div>
+                            </div>`).join("")}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function toggleCard(eqId) {
+    document.getElementById("card-" + eqId).classList.toggle("open");
+}
+
+// Inspection modal
+function openInspectionModal(eqId) {
+    document.getElementById("modalEqId").value = eqId;
+    document.getElementById("inspDate").value = new Date().toISOString().split("T")[0];
+    document.getElementById("inspNextDate").value = "";
+    document.getElementById("inspBy").value = "";
+    document.getElementById("inspNote").value = "";
+    document.getElementById("inspType").value = "Lovpligtigt eftersyn";
+    document.getElementById("inspectionModal").classList.add("active");
+}
+
+function closeModal() {
+    document.getElementById("inspectionModal").classList.remove("active");
+}
+
+function saveInspection() {
+    const eqId = document.getElementById("modalEqId").value;
+    const insp = {
+        type: document.getElementById("inspType").value,
+        date: document.getElementById("inspDate").value,
+        nextDate: document.getElementById("inspNextDate").value || null,
+        by: document.getElementById("inspBy").value,
+        note: document.getElementById("inspNote").value,
+    };
+    if (!insp.date) { alert("Vælg en dato"); return; }
+    if (!state.inspections[eqId]) state.inspections[eqId] = [];
+    state.inspections[eqId].push(insp);
+    saveState(state);
+    closeModal();
+    renderAll();
+}
+
+function deleteInspection(eqId, idx) {
+    if (!confirm("Slet dette eftersyn?")) return;
+    state.inspections[eqId].splice(idx, 1);
+    saveState(state);
+    renderAll();
+}
+
+// Note modal
+function openNoteModal(eqId) {
+    document.getElementById("noteEqId").value = eqId;
+    document.getElementById("noteTitle").value = "";
+    document.getElementById("noteText").value = "";
+    document.getElementById("noteModal").classList.add("active");
+}
+
+function closeNoteModal() {
+    document.getElementById("noteModal").classList.remove("active");
+}
+
+function saveNote() {
+    const eqId = document.getElementById("noteEqId").value;
+    const note = {
+        title: document.getElementById("noteTitle").value,
+        text: document.getElementById("noteText").value,
+        date: new Date().toISOString().split("T")[0],
+    };
+    if (!note.title) { alert("Angiv en titel"); return; }
+    if (!state.notes[eqId]) state.notes[eqId] = [];
+    state.notes[eqId].push(note);
+    saveState(state);
+    closeNoteModal();
+    renderAll();
+}
+
+function deleteNote(eqId, idx) {
+    if (!confirm("Slet denne note?")) return;
+    state.notes[eqId].splice(idx, 1);
+    saveState(state);
+    renderAll();
+}
+
+// Export/Import
+function exportData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tankudstyr_data_" + new Date().toISOString().split("T")[0] + ".json";
+    a.click();
+}
+
+function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const imported = JSON.parse(e.target.result);
+            if (imported.inspections || imported.notes) {
+                state = imported;
+                saveState(state);
+                renderAll();
+                alert("Data importeret!");
+            } else {
+                alert("Ugyldig fil-format.");
+            }
+        } catch { alert("Kunne ikke læse filen."); }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+}
+
+function renderAll() {
+    renderStats();
+    renderEquipment();
+}
+
+// Init
+renderCategoryFilter();
+renderAll();
+
+// Live search
+document.getElementById("searchBox").addEventListener("input", renderAll);
+document.getElementById("categoryFilter").addEventListener("change", renderAll);
+document.getElementById("statusFilter").addEventListener("change", renderAll);
+
+// Close modals on overlay click
+document.getElementById("inspectionModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById("noteModal").addEventListener("click", e => { if (e.target === e.currentTarget) closeNoteModal(); });
+</script>
+</body>
+</html>
